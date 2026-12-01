@@ -150,7 +150,7 @@ object AudioEngineController {
         return when (encoding) {
             C.ENCODING_PCM_8BIT -> "8-bit PCM"
             C.ENCODING_PCM_16BIT -> "16-bit PCM"
-            C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_PACKED -> "24-bit PCM"
+            C.ENCODING_PCM_24BIT, AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24-bit PCM"
             C.ENCODING_PCM_32BIT -> "32-bit PCM"
             C.ENCODING_PCM_FLOAT -> "32-bit Float"
             AudioFormat.ENCODING_MP3 -> "MP3 Offload"
