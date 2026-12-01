@@ -72,11 +72,16 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Media3 (ExoPlayer + MediaSessionService for background playback & notification controls)
+    // Media3 (ExoPlayer + MediaSessionService + FFmpeg multi-format lossless decoder)
     val media3Version = "1.3.1"
     implementation("androidx.media3:media3-exoplayer:$media3Version")
+    implementation("androidx.media3:media3-extractor:$media3Version")
     implementation("androidx.media3:media3-session:$media3Version")
     implementation("androidx.media3:media3-common:$media3Version")
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.3.1+2")
+
+    // DocumentFile for SAF folder & .lrc lyrics picking
+    implementation("androidx.documentfile:documentfile:1.0.1")
 
     // Album art loading
     implementation("io.coil-kt:coil-compose:2.6.0")

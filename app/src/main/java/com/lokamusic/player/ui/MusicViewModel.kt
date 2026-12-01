@@ -14,19 +14,30 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.lokamusic.player.audio.AudioEffectsManager
+import com.lokamusic.player.audio.AudioEngineController
 import com.lokamusic.player.audio.SleepTimerManager
+import com.lokamusic.player.data.AppSettingsManager
+import com.lokamusic.player.data.AudioMetadataReader
+import com.lokamusic.player.data.LyricsRepository
 import com.lokamusic.player.data.PlaylistStorage
 import com.lokamusic.player.data.TrackRepository
+import com.lokamusic.player.model.ActiveAudioOutputInfo
 import com.lokamusic.player.model.AlbumGroup
+import com.lokamusic.player.model.AppSettings
 import com.lokamusic.player.model.ArtistGroup
+import com.lokamusic.player.model.AudioOutputMode
 import com.lokamusic.player.model.EqualizerState
 import com.lokamusic.player.model.FolderGroup
+import com.lokamusic.player.model.FolderOption
+import com.lokamusic.player.model.LyricsData
 import com.lokamusic.player.model.RepeatModeState
 import com.lokamusic.player.model.SleepTimerState
 import com.lokamusic.player.model.SortOption
 import com.lokamusic.player.model.Track
+import com.lokamusic.player.model.TrackDetailedMetadata
 import com.lokamusic.player.model.UserPlaylist
 import com.lokamusic.player.service.PlaybackService
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,12 +51,20 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = TrackRepository(application)
     private val storage = PlaylistStorage(application)
+    private val metadataReader = AudioMetadataReader(application)
+    private val lyricsRepository = LyricsRepository(application, metadataReader)
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
+    private var activeTrackDetailJob: Job? = null
+    private var activeLyricsJob: Job? = null
+    private var lastLoadedTrackId: Long? = null
 
     private val _allTracks = MutableStateFlow<List<Track>>(emptyList())
     val allTracks: StateFlow<List<Track>> = _allTracks.asStateFlow()
+
+    private val _folderOptions = MutableStateFlow<List<FolderOption>>(emptyList())
+    val folderOptions: StateFlow<List<FolderOption>> = _folderOptions.asStateFlow()
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
@@ -73,6 +92,15 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _currentTrack = MutableStateFlow<Track?>(null)
     val currentTrack: StateFlow<Track?> = _currentTrack.asStateFlow()
 
+    private val _currentTrackMetadata = MutableStateFlow<TrackDetailedMetadata?>(null)
+    val currentTrackMetadata: StateFlow<TrackDetailedMetadata?> = _currentTrackMetadata.asStateFlow()
+
+    private val _currentLyrics = MutableStateFlow(LyricsData())
+    val currentLyrics: StateFlow<LyricsData> = _currentLyrics.asStateFlow()
+
+    private val _isLoadingLyrics = MutableStateFlow(false)
+    val isLoadingLyrics: StateFlow<Boolean> = _isLoadingLyrics.asStateFlow()
+
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
@@ -91,6 +119,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _playbackSpeed = MutableStateFlow(1.0f)
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
 
+    val settings: StateFlow<AppSettings> = AppSettingsManager.settings
+    val activeAudioOutputInfo: StateFlow<ActiveAudioOutputInfo> = AudioEngineController.activeOutputInfo
     val equalizerState: StateFlow<EqualizerState> = AudioEffectsManager.state
     val sleepTimerState: StateFlow<SleepTimerState> = SleepTimerManager.state
 
@@ -217,7 +247,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        AppSettingsManager.init(application)
         AudioEffectsManager.init(application)
+        AudioEngineController.refreshDeviceInfo(application, AppSettingsManager.settings.value)
         connectController()
         startProgressTicker()
     }
@@ -256,7 +288,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     val dur = controller.duration
                     if (dur > 0) _durationMs.value = dur
                 }
-                delay(300L)
+                delay(60L)
             }
         }
     }
@@ -265,8 +297,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _isScanning.value = true
             try {
-                val scanned = repository.scanLocalTracks()
-                _allTracks.value = scanned
+                val result = repository.scanLibrary()
+                _allTracks.value = result.tracks
+                _folderOptions.value = result.folderOptions
                 syncQueueFromController()
                 syncFromController()
             } finally {
@@ -510,6 +543,120 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun stopAfterCurrentTrack() = SleepTimerManager.setStopAfterCurrentTrack()
     fun cancelSleepTimer() = SleepTimerManager.cancel()
 
+    // Settings controls
+    fun setScanAllFolders(scanAll: Boolean) {
+        AppSettingsManager.update { it.copy(scanAllFolders = scanAll) }
+        refreshLibrary()
+    }
+
+    fun toggleIncludedFolder(path: String) {
+        AppSettingsManager.update { current ->
+            val next = current.includedFolderPaths.toMutableSet()
+            if (!next.add(path)) next.remove(path)
+            current.copy(includedFolderPaths = next)
+        }
+        refreshLibrary()
+    }
+
+    fun toggleExcludedFolder(path: String) {
+        AppSettingsManager.update { current ->
+            val next = current.excludedFolderPaths.toMutableSet()
+            if (!next.add(path)) next.remove(path)
+            current.copy(excludedFolderPaths = next)
+        }
+        refreshLibrary()
+    }
+
+    fun setMinDurationSeconds(seconds: Int) {
+        val clamped = seconds.coerceIn(0, 600)
+        AppSettingsManager.update { it.copy(minDurationSeconds = clamped) }
+        refreshLibrary()
+    }
+
+    fun setAudioOutputMode(mode: AudioOutputMode) {
+        AppSettingsManager.update { it.copy(audioOutputMode = mode) }
+        AudioEngineController.notifySettingsChanged(rebuildEngine = true)
+    }
+
+    fun setPreferFfmpegDecoder(enabled: Boolean) {
+        AppSettingsManager.update { it.copy(preferFfmpegDecoder = enabled) }
+        AudioEngineController.notifySettingsChanged(rebuildEngine = true)
+    }
+
+    fun setAudioOffloadEnabled(enabled: Boolean) {
+        AppSettingsManager.update { it.copy(audioOffloadEnabled = enabled) }
+        AudioEngineController.notifySettingsChanged(rebuildEngine = false)
+    }
+
+    fun setSkipSilenceEnabled(enabled: Boolean) {
+        AppSettingsManager.update { it.copy(skipSilenceEnabled = enabled) }
+        AudioEngineController.notifySettingsChanged(rebuildEngine = false)
+    }
+
+    fun setBitPerfectUsbDac(enabled: Boolean) {
+        AppSettingsManager.update { it.copy(bitPerfectUsbDac = enabled) }
+        AudioEngineController.notifySettingsChanged(rebuildEngine = false)
+    }
+
+    fun setCustomLyricsFolderUri(uri: String?) {
+        AppSettingsManager.update { it.copy(customLyricsFolderUri = uri) }
+        _currentTrack.value?.let { loadLyricsForTrack(it) }
+    }
+
+    // Detailed metadata & lyrics
+    suspend fun loadDetailedMetadata(track: Track): TrackDetailedMetadata {
+        return metadataReader.readDetailedMetadata(track)
+    }
+
+    fun importLyricsForCurrentTrack(uri: Uri) {
+        val track = _currentTrack.value ?: return
+        viewModelScope.launch {
+            _isLoadingLyrics.value = true
+            try {
+                val imported = lyricsRepository.importLrcForTrack(track, uri)
+                if (imported.lines.isNotEmpty()) {
+                    _currentLyrics.value = imported
+                }
+            } finally {
+                _isLoadingLyrics.value = false
+            }
+        }
+    }
+
+    fun reloadCurrentLyrics() {
+        _currentTrack.value?.let { loadLyricsForTrack(it) }
+    }
+
+    private fun loadMetadataAndLyricsForTrack(track: Track) {
+        activeTrackDetailJob?.cancel()
+        _currentTrackMetadata.value = metadataReader.getCached(track.id)
+        activeTrackDetailJob = viewModelScope.launch {
+            val detail = metadataReader.readDetailedMetadata(track)
+            if (_currentTrack.value?.id == track.id) {
+                _currentTrackMetadata.value = detail
+            }
+        }
+        loadLyricsForTrack(track)
+    }
+
+    private fun loadLyricsForTrack(track: Track) {
+        activeLyricsJob?.cancel()
+        _currentLyrics.value = LyricsData()
+        activeLyricsJob = viewModelScope.launch {
+            _isLoadingLyrics.value = true
+            try {
+                val lyrics = lyricsRepository.loadLyrics(track)
+                if (_currentTrack.value?.id == track.id) {
+                    _currentLyrics.value = lyrics
+                }
+            } finally {
+                if (_currentTrack.value?.id == track.id) {
+                    _isLoadingLyrics.value = false
+                }
+            }
+        }
+    }
+
     private fun recordRecent(trackId: Long) {
         val updated = (listOf(trackId) + _recentIds.value.filterNot { it == trackId }).take(30)
         _recentIds.value = updated
@@ -546,6 +693,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             recordRecent(track.id)
         }
         _currentTrack.value = track
+        if (track == null) {
+            lastLoadedTrackId = null
+            _currentTrackMetadata.value = null
+            _currentLyrics.value = LyricsData()
+        } else if (track.id != lastLoadedTrackId) {
+            lastLoadedTrackId = track.id
+            loadMetadataAndLyricsForTrack(track)
+        }
         _positionMs.value = controller.currentPosition.coerceAtLeast(0L)
         val dur = controller.duration
         _durationMs.value = when {

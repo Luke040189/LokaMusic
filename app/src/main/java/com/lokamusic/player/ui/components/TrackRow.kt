@@ -168,7 +168,7 @@ fun TrackRow(
                 )
                 if (onShowInfo != null) {
                     DropdownMenuItem(
-                        text = { Text("Info Lagu") },
+                        text = { Text("Info Detail Lagu") },
                         leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
                         onClick = {
                             menuExpanded = false

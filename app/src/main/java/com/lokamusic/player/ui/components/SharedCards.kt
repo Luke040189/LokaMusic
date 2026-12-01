@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.PlaylistPlay
@@ -52,6 +53,7 @@ fun CompactTrackCard(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    onShowInfo: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -129,6 +131,13 @@ fun CompactTrackCard(
                         leadingIcon = { Icon(Icons.Rounded.PlaylistAdd, contentDescription = null) },
                         onClick = { menuOpen = false; onAddToPlaylist() }
                     )
+                    if (onShowInfo != null) {
+                        DropdownMenuItem(
+                            text = { Text("Info Detail Lagu") },
+                            leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+                            onClick = { menuOpen = false; onShowInfo() }
+                        )
+                    }
                 }
             }
         }

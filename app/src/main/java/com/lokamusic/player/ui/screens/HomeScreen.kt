@@ -116,6 +116,7 @@ fun HomeScreen(
                             onPlayNext = { onPlayNext(track) },
                             onAddToQueue = { onAddToQueue(track) },
                             onAddToPlaylist = { onAddToPlaylist(track) },
+                            onShowInfo = { onShowTrackInfo(track) },
                             modifier = Modifier.width(220.dp)
                         )
                     }

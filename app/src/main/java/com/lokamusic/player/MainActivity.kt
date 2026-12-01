@@ -67,6 +67,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lokamusic.player.model.LibraryTab
 import com.lokamusic.player.model.Track
+import com.lokamusic.player.model.TrackDetailedMetadata
 import com.lokamusic.player.model.UserPlaylist
 import com.lokamusic.player.ui.MusicViewModel
 import com.lokamusic.player.ui.components.AddToPlaylistDialog
@@ -460,8 +461,22 @@ fun LokaMusicApp(viewModel: MusicViewModel = viewModel()) {
     }
 
     trackForInfoDialog?.let { track ->
+        var detailedMetadata by remember(track.id) { mutableStateOf<TrackDetailedMetadata?>(null) }
+        var isLoadingMetadata by remember(track.id) { mutableStateOf(true) }
+        LaunchedEffect(track.id) {
+            isLoadingMetadata = true
+            detailedMetadata = try {
+                viewModel.loadDetailedMetadata(track)
+            } catch (_: Throwable) {
+                null
+            } finally {
+                isLoadingMetadata = false
+            }
+        }
         TrackInfoDialog(
             track = track,
+            metadata = detailedMetadata,
+            isLoading = isLoadingMetadata,
             onDismiss = { trackForInfoDialog = null }
         )
     }
