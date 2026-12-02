@@ -525,7 +525,32 @@ fun NowPlayingScreen(
             )
         }
     }
-}
+    if (showLyricsSheet) {
+        ModalBottomSheet(onDismissRequest = { showLyricsSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp)
+            ) {
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = track.artist,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Lirik belum tersedia untuk lagu ini.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+	}
 
 @Composable
 private fun QueueSheetContent(
