@@ -550,7 +550,7 @@ fun NowPlayingScreen(
                 )
             }
         }
-	}
+	}}
 
 @Composable
 private fun QueueSheetContent(
@@ -924,33 +924,6 @@ fun SleepTimerSheetContent(
             ) {
                 Text("Matikan Timer")
             }
-        }
-    }
-}
-if (showLyricsSheet) {
-    ModalBottomSheet(onDismissRequest = { showLyricsSheet = false }) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp)
-        ) {
-            Text(
-                text = "Lirik - ${track.title}",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = track.artist,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Lirik belum tersedia untuk lagu ini.\n\nNanti di sini kita tampilin lirik yang udah ke-sync sama lagu.",
-                style = MaterialTheme.typography.bodyMedium
-            )
         }
     }
 }
