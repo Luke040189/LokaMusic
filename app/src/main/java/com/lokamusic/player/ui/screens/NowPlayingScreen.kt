@@ -156,7 +156,7 @@ fun NowPlayingScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        MaterialTheme.colorScheme.primaryContainer,
                         MaterialTheme.colorScheme.background,
                         MaterialTheme.colorScheme.surface
                     )
