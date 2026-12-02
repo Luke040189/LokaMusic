@@ -181,7 +181,8 @@ fun NowPlayingScreen(
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = "Tutup",
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(30.dp),
+                        tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -209,7 +210,8 @@ fun NowPlayingScreen(
                 IconButton(onClick = { showQueueSheet = true }) {
                     Icon(
                         imageVector = Icons.Rounded.QueueMusic,
-                        contentDescription = "Antrean"
+                        contentDescription = "Antrean",
+                        tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -244,6 +246,7 @@ fun NowPlayingScreen(
                         text = track.title,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
+						color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -271,13 +274,15 @@ fun NowPlayingScreen(
                 IconButton(onClick = onAddToPlaylist) {
                     Icon(
                         imageVector = Icons.Rounded.PlaylistAdd,
-                        contentDescription = "Tambah ke Playlist"
+                        contentDescription = "Tambah ke Playlist",
+						tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 IconButton(onClick = onShowTrackInfo) {
                     Icon(
                         imageVector = Icons.Rounded.Info,
-                        contentDescription = "Info Lagu"
+                        contentDescription = "Info Lagu",
+						tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -344,7 +349,8 @@ fun NowPlayingScreen(
                     Icon(
                         imageVector = Icons.Rounded.SkipPrevious,
                         contentDescription = "Sebelumnya",
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(34.dp),
+						tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
 
@@ -377,7 +383,8 @@ fun NowPlayingScreen(
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
                         contentDescription = "Berikutnya",
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(34.dp),
+						tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
