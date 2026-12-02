@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistAdd
@@ -128,6 +129,7 @@ fun NowPlayingScreen(
     var showEqualizerSheet by remember { mutableStateOf(false) }
     var showTimerSheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
+	var showLyricsSheet by remember { mutableStateOf(false) }
 
     val artScale by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.92f,
@@ -452,6 +454,15 @@ fun NowPlayingScreen(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(if (sleepTimerState.isActive) "Timer Aktif" else "Sleep Timer")
                 }
+				TextButton(onClick = { showLyricsSheet = true }) {
+    Icon(
+        imageVector = Icons.Rounded.Mic,
+        contentDescription = null,
+        modifier = Modifier.size(18.dp)
+    )
+    Spacer(modifier = Modifier.width(6.dp))
+    Text("Lirik")
+				}
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -888,6 +899,33 @@ fun SleepTimerSheetContent(
             ) {
                 Text("Matikan Timer")
             }
+        }
+    }
+}
+if (showLyricsSheet) {
+    ModalBottomSheet(onDismissRequest = { showLyricsSheet = false }) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp)
+        ) {
+            Text(
+                text = "Lirik - ${track.title}",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = track.artist,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "Lirik belum tersedia untuk lagu ini.\n\nNanti di sini kita tampilin lirik yang udah ke-sync sama lagu.",
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
     }
 }
